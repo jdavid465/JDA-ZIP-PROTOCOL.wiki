@@ -29,3 +29,34 @@ The protocol operates in a two-stage lifecycle: **Client-Side Compression (Encod
   1. **Pattern Detection:** Scans raw prompts for matching dictionary entries or repetitive sub-trees.
   2. **Anchor Substitution:** Replaces redundant blocks with lightweight anchor tags.
   3. **Header Injection:** Appends a minimal protocol header to instruct the receiver model or middleware on how to interpret the compressed payload.
+
+--
+
+## ⚙️ Core Components Breakdown
+
+### 1. Header Resolver
+* **Purpose:** Validates the protocol version tag (e.g., `[JDA-ZIP:v1.0]`) at the very beginning of the payload.
+* **Behavior:** If the version is unsupported or missing, the parser falls back to raw prompt handling, ensuring backward compatibility and preventing API errors.
+
+### 2. Anchor Store (`@anchors`)
+* **Purpose:** Manages the dictionary mapping of keys to high-density semantic definitions.
+* **Behavior:** Intercepts macro definitions (such as `$SYS_1` or `$OUT_JSON`) and substitutes them dynamically into the prompt stream during the reconstruction phase before sending it to the LLM.
+
+### 3. Delimiter Parser (`---`)
+* **Purpose:** Acts as a strict boundary marker.
+* **Behavior:** Separates static dictionary metadata (headers and anchors) from the dynamic user input execution string, avoiding context bleed between instructions and prompt data.
+
+### 4. Compression Engine (Lossless & Lossy)
+* **Lossless Module:** Performs exact string-to-key replacements, guaranteeing 100% data integrity upon expansion.
+* **Lossy Module:** Condenses verbose instructions into compact semantic tokens optimized for LLM tokenizers (like Tiktoken), maximizing token reduction on long-context prompts.
+
+---
+
+---
+
+## 📈 Optimization Pipeline & Data Flow
+
+1. **Ingestion Stage:** The client SDK captures the raw text prompt and checks the global dictionary cache.
+2. **AST Parsing:** Variables and anchors (like `$SYS_1`) are resolved and substituted against the active schema version.
+3. **Transmission:** The high-density compressed payload is dispatched to the LLM endpoint, drastically reducing input token overhead.
+4. **Reconstruction:** On the model's receiving boundary, the server-side extension or local interpreter expands the semantic tags back into full-context instructions if lossless mode is active.
