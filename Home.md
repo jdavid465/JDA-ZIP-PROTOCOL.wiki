@@ -73,7 +73,7 @@ O JDA-ZIP é uma ideia para **encurtar textos repetidos** que enviamos para IAs.
 | Página | O que você encontra |
 |:--|:--|
 | [[Especificação e formato de dados](Specification-&-Data-Format) | O formato da mensagem e as regras (rascunho v0.1). |
-| [[Arquitetura](Architecture-Overview) | Como as peças se encaixam e **onde a expansão acontece**, que é o ponto que decide se há economia de tokens. |
+| [[Arquitetura](Architecture) | Como as peças se encaixam e **onde a expansão acontece**, que é o ponto que decide se há economia de tokens. |
 | [[Guia para desenvolvedores](Developer-&-Implementation-Guide) | Interface sugerida, testes e como contribuir. |
 
 * * *
