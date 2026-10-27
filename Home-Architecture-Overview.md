@@ -1,62 +1,154 @@
-# JDA-ZIP Protocol Architectural Specification
+<html>
+<body>
+<!--StartFragment--><html><head></head><body><h1>🏗️ Arquitetura (visão geral)</h1>
+<blockquote>
+<p>[!NOTE]
+<strong>Rascunho experimental.</strong> Descreve como as peças poderiam se encaixar. Só a troca exata de frases existe no protótipo.</p>
+<p><strong>EN:</strong> Experimental draft. Only exact phrase swapping exists in the prototype.</p>
+</blockquote>
+<hr>
+<h2>🧭 Resumo</h2>
+<p>O JDA-ZIP tem duas peças: um <strong>dicionário de códigos</strong> e <strong>âncoras de arquivo</strong>. A pergunta que decide se há economia de <strong>tokens</strong> é:</p>
+<blockquote>
+<p><strong>Onde a expansão acontece?</strong> Antes de a IA ler, ou dentro da própria IA?</p>
+</blockquote>
+<p>Se a expansão acontece <strong>antes</strong> da IA, a IA lê o texto completo e os tokens cobrados <strong>não diminuem</strong>. A economia fica só na rede.</p>
+<hr>
+<h2>🔀 Os três cenários</h2>
 
-Welcome to the official technical specification for the **JDA-ZIP Protocol** (GPLv3).
+Cenário | Onde fica o dicionário | Quem expande | Economiza rede? | Economiza tokens? | O que exige
+-- | -- | -- | -- | -- | --
+A. Transporte | Num programa, nos dois lados | O programa, antes da IA ler | ✅ | ❌ | Controlar os dois programas.
+B. Legenda no prompt | No início do prompt, de preferência em cache | A própria IA, lendo a legenda | ✅ | ✅ depois da 1ª vez (a medir) | A IA seguir a legenda sem errar.
+C. Modelo treinado | Dentro do modelo | A própria IA | ✅ | ✅ | Um modelo que você controla e treino.
 
-The **JDA-ZIP Protocol** is an open, client-side semantic compression architecture engineered to optimize token utilization in Large Language Model (LLM) prompts. By replacing redundant textual constructs, verbose system instructions, and recurring context with local semantic anchors and dynamic dictionary mappings, JDA-ZIP achieves significant token reduction prior to API payload transmission.
 
----
+<blockquote>
+<p>Hoje o codificador e o decodificador são só <strong>troca de textos iguais</strong>. Não há análise de significado nem nada mais sofisticado do que isso.</p>
+</blockquote>
+<hr>
+<h2>⚠️ Limites e riscos</h2>
+<ul>
+<li><strong>Tokens não são caracteres.</strong> Trocar cada palavra por 1 ou 2 caracteres quase não reduz tokens, e códigos estranhos podem até gastar mais. Palavras <strong>longas ou raras que se repetem muito</strong> são o melhor alvo.</li>
+<li><strong>A IA pode errar</strong> ao interpretar códigos (cenários B e C). O programa decodificador, no cenário A, não erra.</li>
+<li><strong>Âncoras podem trazer o trecho errado</strong> ou deixar passar algo importante.</li>
+<li><strong>O cache de prompt já cobre parte do problema</strong> das instruções repetidas. É preciso comparar.</li>
+<li><strong>Memória:</strong> texto de conversa ocupa pouco espaço. O que pesa em IA local são os pesos do modelo e o KV cache. Âncoras só ajudam se de fato reduzirem os tokens no contexto.</li>
+</ul>
+<hr>
+<h2>🔎 Já existe algo parecido</h2>
+<ul>
+<li><strong>Cache de prompt</strong>, oferecido por alguns serviços de IA.</li>
+<li><strong>zstd e Brotli</strong>, compressão com dicionário compartilhado.</li>
+<li><strong>LLMLingua</strong>, que corta partes do texto, com perdas.</li>
+<li><strong>SemanticZip</strong> e outros estudos sobre dicionários compartilhados entre IAs.</li>
+<li><strong>RAG e memória externa</strong> (como MemGPT), que guardam o histórico fora e trazem só os trechos necessários.</li>
+</ul>
+<p>O JDA-ZIP não pretende substituir nenhuma delas. A pergunta é se há algum caso em que um dicionário simples e versionado, junto com âncoras, ajuda.</p>
+<hr>
+<h2>🧪 O que falta medir</h2>
+<p>Veja a seção "O que medir" na <a href="https://claude.ai/chat/Specification-&amp;-Data-Format">Especificação</a> e o guia de testes no <a href="https://claude.ai/chat/Developer-&amp;-Implementation-Guide">Guia para desenvolvedores</a>.</p></body></html><!--EndFragment-->
+</body>
+</html># 🏗️ Arquitetura (visão geral)
 
-## 🎯 Core Objectives
+> [!NOTE]
+> **Rascunho experimental.** Descreve como as peças poderiam se encaixar. Só a troca exata de frases existe no protótipo.
+>
+> **EN:** Experimental draft. Only exact phrase swapping exists in the prototype.
 
-1. **Token Optimization:** Substantially reduce input token count per API request without losing logical or semantic intent.
-2. **Cost Reduction:** Lower operational costs for developers and enterprise applications relying on pay-per-token LLM endpoints (e.g., OpenAI, Anthropic, Google Gemini).
-3. **Latency Mitigation:** Decrease processing overhead and Time-To-First-Token (TTFT) by reducing prompt payload size.
-4. **Standardization:** Establish a universal, cross-language semantic compression framework for AI applications.
+* * *
 
----
+## 🧭 Resumo
 
-## 🏗️ System Architecture & Workflow
+O JDA-ZIP tem duas peças: um **dicionário de códigos** e **âncoras de arquivo**. A pergunta que decide se há economia de **tokens** é:
 
-The protocol operates in a two-stage lifecycle: **Client-Side Compression (Encoding)** and **Local Semantic Reconstruction (Decoding)**.
+> **Onde a expansão acontece?** Antes de a IA ler, ou dentro da própria IA?
 
----
+Se a expansão acontece **antes** da IA, a IA lê o texto completo e os tokens cobrados **não diminuem**. A economia fica só na rede.
 
-### Key Components
+* * *
 
-* **Semantic Anchors ($SA):** Compact identifiers representing frequently used instructions, prompt structures, or multi-turn context blocks.
-* **Local Dictionary Registry:** A client-side cache storing key-value pairs where keys are short tokens and values are full context strings.
-* **Compression Pipeline:**
-  1. **Pattern Detection:** Scans raw prompts for matching dictionary entries or repetitive sub-trees.
-  2. **Anchor Substitution:** Replaces redundant blocks with lightweight anchor tags.
-  3. **Header Injection:** Appends a minimal protocol header to instruct the receiver model or middleware on how to interpret the compressed payload.
+## 🔀 Os três cenários
 
---
+| Cenário | Onde fica o dicionário | Quem expande | Economiza rede? | Economiza tokens? | O que exige |
+|:--|:--|:--|:-:|:-:|:--|
+| **A. Transporte** | Num programa, nos dois lados | O programa, antes da IA ler | ✅ | ❌ | Controlar os dois programas. |
+| **B. Legenda no prompt** | No início do prompt, de preferência em cache | A própria IA, lendo a legenda | ✅ | ✅ depois da 1ª vez (a medir) | A IA seguir a legenda sem errar. |
+| **C. Modelo treinado** | Dentro do modelo | A própria IA | ✅ | ✅ | Um modelo que você controla e treino. |
 
-## ⚙️ Core Components Breakdown
+- O **cenário A** é o que o protótipo faz hoje.
+- Serviços de terceiros (como OpenAI, Anthropic e Google) **não têm** nenhum componente do JDA-ZIP no servidor deles. Com eles, a economia de tokens só é possível no **cenário B**.
 
-### 1. Header Resolver
-* **Purpose:** Validates the protocol version tag (e.g., `[JDA-ZIP:v1.0]`) at the very beginning of the payload.
-* **Behavior:** If the version is unsupported or missing, the parser falls back to raw prompt handling, ensuring backward compatibility and preventing API errors.
+* * *
 
-### 2. Anchor Store (`@anchors`)
-* **Purpose:** Manages the dictionary mapping of keys to high-density semantic definitions.
-* **Behavior:** Intercepts macro definitions (such as `$SYS_1` or `$OUT_JSON`) and substitutes them dynamically into the prompt stream during the reconstruction phase before sending it to the LLM.
+## 🔄 Fluxos
 
-### 3. Delimiter Parser (`---`)
-* **Purpose:** Acts as a strict boundary marker.
-* **Behavior:** Separates static dictionary metadata (headers and anchors) from the dynamic user input execution string, avoiding context bleed between instructions and prompt data.
+**Cenário A: transporte**
 
-### 4. Compression Engine (Lossless & Lossy)
-* **Lossless Module:** Performs exact string-to-key replacements, guaranteeing 100% data integrity upon expansion.
-* **Lossy Module:** Condenses verbose instructions into compact semantic tokens optimized for LLM tokenizers (like Tiktoken), maximizing token reduction on long-context prompts.
+```
+Texto → [codificador] → rede → [decodificador] → texto completo → IA
+                    (menos bytes)              (a IA lê tudo: mesmos tokens)
+```
 
----
+**Cenário B: legenda no prompt**
 
----
+```
+Legenda (1ª vez, depois em cache) ──┐
+Texto → [codificador] → mensagem com códigos ──► IA lê códigos + legenda
+```
 
-## 📈 Optimization Pipeline & Data Flow
+**Cenário C: modelo treinado**
 
-1. **Ingestion Stage:** The client SDK captures the raw text prompt and checks the global dictionary cache.
-2. **AST Parsing:** Variables and anchors (like `$SYS_1`) are resolved and substituted against the active schema version.
-3. **Transmission:** The high-density compressed payload is dispatched to the LLM endpoint, drastically reducing input token overhead.
-4. **Reconstruction:** On the model's receiving boundary, the server-side extension or local interpreter expands the semantic tags back into full-context instructions if lossless mode is active.
+```
+Texto → [codificador] → mensagem com códigos ──► IA treinada (já conhece os códigos)
+```
+
+**Âncoras de arquivo**
+
+```
+Conteúdo grande → salvo em arquivo → registro (ID, assunto, local, base)
+No contexto da IA: só "@A12 orçamento de 2026"
+IA pede "@A12" → programa carrega o trecho → entra na conversa → sai depois
+```
+
+* * *
+
+## 🧩 Componentes
+
+| Componente | O que faz | Estado |
+|:--|:--|:--|
+| Leitor de cabeçalho | Confere a versão e trata como texto normal se faltar ou não for suportada. | 🔬 Parcial: o protótipo escreve o cabeçalho, mas não valida a versão. |
+| Registro de dicionário | Guarda a lista de código e frase. | ✅ Simples (fixo no código). |
+| Codificador | Troca frases por códigos. | ✅ Troca exata. |
+| Decodificador | Troca os códigos de volta pelas frases. | ✅ Troca exata. |
+| Carregador de âncoras | Busca o trecho no arquivo quando a IA pede. | 🔬 Só conceito. |
+
+> Hoje o codificador e o decodificador são só **troca de textos iguais**. Não há análise de significado nem nada mais sofisticado do que isso.
+
+* * *
+
+## ⚠️ Limites e riscos
+
+- **Tokens não são caracteres.** Trocar cada palavra por 1 ou 2 caracteres quase não reduz tokens, e códigos estranhos podem até gastar mais. Palavras **longas ou raras que se repetem muito** são o melhor alvo.
+- **A IA pode errar** ao interpretar códigos (cenários B e C). O programa decodificador, no cenário A, não erra.
+- **Âncoras podem trazer o trecho errado** ou deixar passar algo importante.
+- **O cache de prompt já cobre parte do problema** das instruções repetidas. É preciso comparar.
+- **Memória:** texto de conversa ocupa pouco espaço. O que pesa em IA local são os pesos do modelo e o KV cache. Âncoras só ajudam se de fato reduzirem os tokens no contexto.
+
+* * *
+
+## 🔎 Já existe algo parecido
+
+- **Cache de prompt**, oferecido por alguns serviços de IA.
+- **zstd e Brotli**, compressão com dicionário compartilhado.
+- **LLMLingua**, que corta partes do texto, com perdas.
+- **SemanticZip** e outros estudos sobre dicionários compartilhados entre IAs.
+- **RAG e memória externa** (como MemGPT), que guardam o histórico fora e trazem só os trechos necessários.
+
+O JDA-ZIP não pretende substituir nenhuma delas. A pergunta é se há algum caso em que um dicionário simples e versionado, junto com âncoras, ajuda.
+
+* * *
+
+## 🧪 O que falta medir
+
+Veja a seção "O que medir" na [[Especificação](https://claude.ai/chat/Specification-&-Data-Format)](Specification-&-Data-Format) e o guia de testes no [[Guia para desenvolvedores](https://claude.ai/chat/Developer-&-Implementation-Guide)](Developer-&-Implementation-Guide).
