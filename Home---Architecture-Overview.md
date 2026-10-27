@@ -18,3 +18,14 @@ The **JDA-ZIP Protocol** is an open, client-side semantic compression architectu
 ## 🏗️ System Architecture & Workflow
 
 The protocol operates in a two-stage lifecycle: **Client-Side Compression (Encoding)** and **Local Semantic Reconstruction (Decoding)**.
+
+---
+
+### Key Components
+
+* **Semantic Anchors ($SA):** Compact identifiers representing frequently used instructions, prompt structures, or multi-turn context blocks.
+* **Local Dictionary Registry:** A client-side cache storing key-value pairs where keys are short tokens and values are full context strings.
+* **Compression Pipeline:**
+  1. **Pattern Detection:** Scans raw prompts for matching dictionary entries or repetitive sub-trees.
+  2. **Anchor Substitution:** Replaces redundant blocks with lightweight anchor tags.
+  3. **Header Injection:** Appends a minimal protocol header to instruct the receiver model or middleware on how to interpret the compressed payload.
