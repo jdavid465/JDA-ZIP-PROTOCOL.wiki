@@ -7,7 +7,7 @@ Welcome to the official documentation for the **JDA-ZIP Protocol** — a high-ef
 ## 📌 Wiki Navigation
 
 * **[Specification & Data Format](Specification-&-Data-Format):** Complete technical protocol schema, anchor notation, payload rules, and benchmark targets.
-* **[Architecture Overview](Architecture-Overview):** High-level breakdown of the encoding/decoding pipeline, AST parsing, and tokenization dynamics.
+* **[Architecture Overview](Home-Architecture-Overview):** High-level breakdown of the encoding/decoding pipeline, AST parsing, and tokenization dynamics.
 * **[Implementation & Development Guide](Implementation-&-Development-Guide):** Guidelines for developers, SDK integration steps, unit test specifications, and contribution workflows.
 
 ---
